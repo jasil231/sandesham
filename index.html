@@ -1,1 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5f55">
+<title>Sandesham</title>
+<meta name="claude:search" content="Sandesham is a WhatsApp-style chat app. Search for a colleague by name, open a conversation, and exchange real-time messages with sent and seen ticks and online status. Resembles WhatsApp Web or a simple messenger.">
+<style>
+:root{--teal:#0f5f55;--teal2:#0b4a42;--mint:#d6f2c9;--bg:#ebe6df;--ink:#1c2b28;--mute:#6b7a76;--line:#dfe5e3;--blue:#2a9df4}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Malayalam",sans-serif;color:var(--ink);background:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input{font:inherit}
+button{cursor:pointer;border:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hide{display:none!important}
+/* auth */
+#auth{height:100%;display:flex;align-items:center;justify-content:center;background:var(--teal);padding:20px}
+#auth form{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:380px;display:grid;gap:12px}
+#auth h1{font-size:28px;color:var(--teal)}
+#auth p.sub{color:var(--mute);margin-bottom:4px}
+#auth input{padding:12px;border:1px solid var(--line);border-radius:10px;width:100%}
+#auth .go{background:var(--teal);color:#fff;padding:12px;border-radius:10px;font-weight:600}
+#auth .swap{background:none;color:var(--teal);padding:6px}
+#err{color:#c0392b;font-size:14px;min-height:18px}
+/* app */
+#app{height:100%;display:flex}
+#side{width:360px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:#fff}
+.top{background:var(--teal);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px;min-height:58px}
+.top b{flex:1;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top button{background:rgba(255,255,255,.15);color:#fff;border-radius:8px;padding:6px 10px;font-size:14px}
+#q{margin:10px 12px;padding:10px 14px;border:1px solid var(--line);border-radius:22px;background:#f4f7f6}
+#list{overflow-y:auto;flex:1}
+.item{display:flex;gap:12px;padding:12px 14px;width:100%;text-align:left;background:#fff;border-bottom:1px solid #f0f3f2;align-items:center}
+.item:hover{background:#f6faf9}
+.av{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.item .mid{flex:1;min-width:0}
+.item .nm{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.item .nm small{font-weight:400;color:var(--mute);font-size:12px}
+.item .ls{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{padding:28px 20px;color:var(--mute);text-align:center}
+#chat{flex:1;display:flex;flex-direction:column;background:var(--bg);min-width:0}
+#none{flex:1;display:grid;place-items:center;color:var(--mute);padding:20px;text-align:center}
+#back{display:none;font-size:20px;padding:4px 10px!important}
+#msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px}
+.m{max-width:78%;padding:7px 10px 5px;border-radius:12px;background:#fff;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.m.me{background:var(--mint);align-self:flex-end}
+.m .t{display:block;text-align:right;font-size:11px;color:var(--mute);margin-top:2px;white-space:nowrap}
+.m .t i{font-style:normal;margin-left:4px;letter-spacing:-3px}
+.m .t i.seen{color:var(--blue)}
+#send{display:flex;gap:8px;padding:8px 10px;background:#f3f1ed}
+#inp{flex:1;padding:11px 16px;border:0;border-radius:24px;background:#fff}
+#send button{background:var(--teal);color:#fff;border-radius:50%;width:46px;height:46px;font-size:18px}
+@media(max-width:760px){
+ #side{width:100%;border:0}
+ #chat{width:100%}
+ body.in #side{display:none}
+ body:not(.in) #chat{display:none}
+ #back{display:block}
+}
+@media(prefers-reduced-motion:no-preference){.m{animation:pop .12s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.5}}}
+</style>
+</head>
+<body>
 
+<div id="app">
+ <aside id="side">
+  <div class="top"><b id="me">Chats</b></div>
+  <input id="q" type="search" placeholder="Search people by name">
+  <div id="list"></div>
+ </aside>
+ <main id="chat">
+  <div id="none">Pick a chat, or search for someone by name to start a new one.</div>
+  <div class="top hide" id="head"><button id="back" aria-label="Back">←</button><div class="av" id="hav"></div><div style="flex:1;min-width:0"><b id="hnm"></b><div id="hst" style="font-size:12px;opacity:.85"></div></div></div>
+  <div id="msgs" class="hide"></div>
+  <form id="send" class="hide"><input id="inp" placeholder="Type a message" autocomplete="off"><button aria-label="Send">➤</button></form>
+ </main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini = n => (n || '?').trim().charAt(0).toUpperCase();
+const hm = ms => ms ? new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+let me = null, db = null, user = null, users = {}, names = {}, chats = [], hits = [], peer = null, cid = null, unsubM, st;
+
+async function loadNames(list) {
+  const need = list.filter(i => i && !names[i]);
+  if (!need.length) return;
+  try { const p = await user.profiles(need); for (const k in p) names[k] = p[k].name || 'Someone'; } catch (e) {}
+  draw();
+}
+
+(async () => {
+  try { user = await window.claude.use('user'); db = await window.claude.use('db'); } catch (e) {}
+  if (!user || !db) { $('none').textContent = 'Sign in to Claude to use this chat.'; return; }
+  const id = await user.id(), p = await user.me();
+  if (!id) { $('none').textContent = 'Sign in to Claude to use this chat.'; return; }
+  me = {uid: id, name: p.name || 'Me'};
+  names[id] = me.name;
+  $('me').textContent = me.name;
+  const ping = () => { if (!document.hidden) db.doc('users/' + me.uid).set({lastSeen: Date.now()}).catch(() => {}); };
+  ping(); setInterval(() => { ping(); status(); }, 20000);
+  db.collection('users').onSnapshot(s => { users = {}; s.docs.forEach(d => users[d.id] = d.data() || {}); status(); });
+  db.collection('chats').onSnapshot(s => {
+    chats = s.docs.map(d => ({id: d.id, ...d.data()})).filter(c => (c.members || []).includes(me.uid));
+    loadNames(chats.map(c => c.members.find(x => x !== me.uid)));
+    draw();
+  });
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
+
+/* sidebar */
+$('q').oninput = () => {
+  clearTimeout(st);
+  const q = $('q').value.trim();
+  if (!q) { hits = []; return draw(); }
+  st = setTimeout(async () => {
+    try { hits = (await user.search(q)).filter(h => h.id !== me.uid); hits.forEach(h => names[h.id] = h.name || 'Someone'); } catch (e) { hits = []; }
+    draw();
+  }, 250);
+};
+function draw() {
+  if (!me) return;
+  const q = $('q').value.trim();
+  let h = '';
+  if (q) {
+    h = hits.map(u => `<button class="item" data-u="${esc(u.id)}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm">${esc(u.name || 'Someone')}</div></div></button>`).join('');
+    if (!h) h = '<div class="empty">No one found with that name.</div>';
+  } else {
+    h = chats.slice().sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)).map(c => {
+      const pid = c.members.find(x => x !== me.uid), n = names[pid] || 'Someone';
+      return `<button class="item" data-u="${esc(pid)}"><div class="av">${esc(ini(n))}</div><div class="mid"><div class="nm"><span>${esc(n)}</span><small>${hm(c.lastAt)}</small></div><div class="ls">${c.lastFrom === me.uid ? 'You: ' : ''}${esc(c.lastMsg || '')}</div></div></button>`;
+    }).join('');
+    if (!h) h = '<div class="empty">No chats yet. Search a person by name above to start one.</div>';
+  }
+  $('list').innerHTML = h;
+}
+$('list').onclick = e => {
+  const b = e.target.closest('[data-u]');
+  if (b) { open(b.dataset.u); $('q').value = ''; hits = []; draw(); }
+};
+
+/* chat */
+function open(pid) {
+  peer = pid;
+  cid = [me.uid, pid].sort().join('_');
+  document.body.classList.add('in');
+  $('none').classList.add('hide');
+  ['head', 'msgs', 'send'].forEach(i => $(i).classList.remove('hide'));
+  const n = names[pid] || 'Someone';
+  $('hnm').textContent = n; $('hav').textContent = ini(n);
+  $('msgs').innerHTML = '';
+  status();
+  unsubM && unsubM();
+  const mine = cid;
+  unsubM = db.collection('chats/' + cid + '/messages').orderBy('at').onSnapshot(s => {
+    if (mine !== cid) return;
+    const box = $('msgs'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    let unseen = false, h = '';
+    s.docs.forEach(d => {
+      const m = d.data(), isMe = m.from === me.uid;
+      if (!isMe && !m.seen) unseen = true;
+      h += `<div class="m${isMe ? ' me' : ''}">${esc(m.text)}<span class="t">${hm(m.at)}${isMe ? `<i class="${m.seen ? 'seen' : ''}">${m.seen ? '✓✓' : '✓'}</i>` : ''}</span></div>`;
+    });
+    box.innerHTML = h;
+    if (stick || box.dataset.c !== cid) { box.scrollTop = box.scrollHeight; box.dataset.c = cid; }
+    if (unseen) markSeen(s);
+  });
+  setTimeout(() => $('inp').focus(), 50);
+}
+let lastSnap = null;
+function markSeen(s) {
+  if (s) lastSnap = s;
+  if (!cid || document.hidden || !lastSnap) return;
+  lastSnap.docs.forEach(d => { const m = d.data(); if (m.from === peer && !m.seen) db.doc('chats/' + cid + '/messages/' + d.id).update({seen: true}).catch(() => {}); });
+}
+function status() {
+  if (!peer) return;
+  const ms = (users[peer] || {}).lastSeen || 0;
+  $('hst').textContent = ms && Date.now() - ms < 45000 ? 'online' : (ms ? 'last seen ' + new Date(ms).toLocaleString([], {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'}) : '');
+}
+$('back').onclick = () => document.body.classList.remove('in');
+$('send').onsubmit = e => {
+  e.preventDefault();
+  const text = $('inp').value.trim();
+  if (!text || !cid) return;
+  $('inp').value = '';
+  const c = cid, now = Date.now();
+  db.doc('chats/' + c).set({members: [me.uid, peer], lastMsg: text, lastFrom: me.uid, lastAt: now}).catch(console.error);
+  db.collection('chats/' + c + '/messages').add({from: me.uid, text, at: now, seen: false}).catch(console.error);
+};
+</script>
+
+</body>
+</html>
