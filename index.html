@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f5f55">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Sandesham</title>
-<meta name="claude:search" content="Sandesham is a WhatsApp-style chat app. Search for a colleague by name, open a conversation, and exchange real-time messages with sent and seen ticks and online status. Resembles WhatsApp Web or a simple messenger.">
 <style>
 :root{--teal:#0f5f55;--teal2:#0b4a42;--mint:#d6f2c9;--bg:#ebe6df;--ink:#1c2b28;--mute:#6b7a76;--line:#dfe5e3;--blue:#2a9df4}
 *{box-sizing:border-box;margin:0}
@@ -64,93 +65,178 @@ button{cursor:pointer;border:0}
 </head>
 <body>
 
-<div id="app">
+<div id="auth" class="hide">
+ <form id="authForm">
+  <h1>Sandesham</h1>
+  <p class="sub" id="sub">Log in to start chatting</p>
+  <input id="name" placeholder="Your name" autocomplete="name" class="hide">
+  <input id="email" type="email" placeholder="Email" autocomplete="email" required>
+  <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6">
+  <div id="err" role="alert"></div>
+  <button class="go" id="go">Log in</button>
+  <button type="button" class="swap" id="swap">New here? Create an account</button>
+ </form>
+</div>
+
+<div id="app" class="hide">
  <aside id="side">
-  <div class="top"><b id="me">Chats</b></div>
-  <input id="q" type="search" placeholder="Search people by name">
+  <div class="top"><b id="me">Chats</b><button id="out">Log out</button></div>
+  <input id="q" type="search" placeholder="Search people by name or email">
   <div id="list"></div>
  </aside>
  <main id="chat">
-  <div id="none">Pick a chat, or search for someone by name to start a new one.</div>
+  <div id="none">Pick a chat, or search for someone to start a new one.</div>
   <div class="top hide" id="head"><button id="back" aria-label="Back">←</button><div class="av" id="hav"></div><div style="flex:1;min-width:0"><b id="hnm"></b><div id="hst" style="font-size:12px;opacity:.85"></div></div></div>
   <div id="msgs" class="hide"></div>
   <form id="send" class="hide"><input id="inp" placeholder="Type a message" autocomplete="off"><button aria-label="Send">➤</button></form>
  </main>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+// ====== PASTE YOUR FIREBASE CONFIG HERE ======
+const firebaseConfig = {
+  apiKey: "AIzaSyA_GHQ7vm80VmSjIg0ues4ZybWKMpHiAsw",
+  authDomain: "sandesham-8fed0.firebaseapp.com",
+  projectId: "sandesham-8fed0",
+  storageBucket: "sandesham-8fed0.firebasestorage.app",
+  messagingSenderId: "665741826008",
+  appId: "1:665741826008:web:3a4806c2aa8b50d50dc4ad"
+};
+// =============================================
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+const TS = firebase.firestore.FieldValue.serverTimestamp;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ini = n => (n || '?').trim().charAt(0).toUpperCase();
-const hm = ms => ms ? new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
-let me = null, db = null, user = null, users = {}, names = {}, chats = [], hits = [], peer = null, cid = null, unsubM, st;
+const hm = d => d ? d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
 
-async function loadNames(list) {
-  const need = list.filter(i => i && !names[i]);
-  if (!need.length) return;
-  try { const p = await user.profiles(need); for (const k in p) names[k] = p[k].name || 'Someone'; } catch (e) {}
-  draw();
+let me = null, users = {}, chats = [], peer = null, cid = null;
+let unsubU, unsubC, unsubM, beat;
+
+// install-to-home-screen manifest
+try {
+  const icon = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f5f55"/><text x="256" y="350" font-size="300" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700">S</text></svg>');
+  const man = {name: 'Sandesham', short_name: 'Sandesham', display: 'standalone', start_url: location.href, background_color: '#0f5f55', theme_color: '#0f5f55', icons: [{src: icon, sizes: '512x512', type: 'image/svg+xml'}]};
+  const l = document.createElement('link'); l.rel = 'manifest';
+  l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type: 'application/manifest+json'}));
+  document.head.appendChild(l);
+} catch (e) {}
+
+/* ---------- auth ---------- */
+let signup = false;
+function setMode(s) {
+  signup = s;
+  $('name').classList.toggle('hide', !s);
+  $('name').required = s;
+  $('go').textContent = s ? 'Create account' : 'Log in';
+  $('sub').textContent = s ? 'Create an account to start chatting' : 'Log in to start chatting';
+  $('swap').textContent = s ? 'Already have an account? Log in' : 'New here? Create an account';
+  $('pw').autocomplete = s ? 'new-password' : 'current-password';
+  $('err').textContent = '';
 }
+$('swap').onclick = () => setMode(!signup);
 
-(async () => {
-  try { user = await window.claude.use('user'); db = await window.claude.use('db'); } catch (e) {}
-  if (!user || !db) { $('none').textContent = 'Sign in to Claude to use this chat.'; return; }
-  const id = await user.id(), p = await user.me();
-  if (!id) { $('none').textContent = 'Sign in to Claude to use this chat.'; return; }
-  me = {uid: id, name: p.name || 'Me'};
-  names[id] = me.name;
+const friendly = e => ({
+  'auth/invalid-credential': 'Email or password is wrong.',
+  'auth/user-not-found': 'No account with this email. Create one first.',
+  'auth/wrong-password': 'Email or password is wrong.',
+  'auth/email-already-in-use': 'This email already has an account. Log in instead.',
+  'auth/weak-password': 'Password needs at least 6 characters.',
+  'auth/invalid-email': 'Enter a valid email address.',
+  'auth/network-request-failed': 'No internet connection.'
+}[e.code] || e.message);
+
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  $('err').textContent = '';
+  $('go').disabled = true;
+  const email = $('email').value.trim(), pw = $('pw').value, name = $('name').value.trim();
+  try {
+    if (signup) {
+      const c = await auth.createUserWithEmailAndPassword(email, pw);
+      await c.user.updateProfile({displayName: name});
+      me = {uid: c.user.uid, name, email: email.toLowerCase()};
+      await db.doc('users/' + me.uid).set({name, email: me.email, lastSeen: TS()});
+    } else {
+      await auth.signInWithEmailAndPassword(email, pw);
+    }
+  } catch (x) { $('err').textContent = friendly(x); }
+  $('go').disabled = false;
+};
+$('out').onclick = () => auth.signOut();
+
+auth.onAuthStateChanged(u => {
+  if (u) start(u); else stop();
+});
+
+/* ---------- app lifecycle ---------- */
+function start(u) {
+  me = {uid: u.uid, name: me && me.uid === u.uid ? me.name : (u.displayName || u.email.split('@')[0]), email: u.email.toLowerCase()};
+  $('auth').classList.add('hide');
+  $('app').classList.remove('hide');
   $('me').textContent = me.name;
-  const ping = () => { if (!document.hidden) db.doc('users/' + me.uid).set({lastSeen: Date.now()}).catch(() => {}); };
-  ping(); setInterval(() => { ping(); status(); }, 20000);
-  db.collection('users').onSnapshot(s => { users = {}; s.docs.forEach(d => users[d.id] = d.data() || {}); status(); });
-  db.collection('chats').onSnapshot(s => {
-    chats = s.docs.map(d => ({id: d.id, ...d.data()})).filter(c => (c.members || []).includes(me.uid));
-    loadNames(chats.map(c => c.members.find(x => x !== me.uid)));
+  const ping = () => { if (!document.hidden) db.doc('users/' + me.uid).set({name: me.name, email: me.email, lastSeen: TS()}, {merge: true}).catch(() => {}); };
+  ping(); beat = setInterval(() => { ping(); status(); }, 20000);
+  unsubU = db.collection('users').onSnapshot(s => {
+    users = {}; s.forEach(d => users[d.id] = d.data());
+    draw(); status();
+  });
+  unsubC = db.collection('chats').where('members', 'array-contains', me.uid).onSnapshot(s => {
+    chats = s.docs.map(d => ({id: d.id, ...d.data()}));
     draw();
   });
-})();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) markSeen(); });
+}
+function stop() {
+  [unsubU, unsubC, unsubM].forEach(f => f && f());
+  clearInterval(beat);
+  me = null; users = {}; chats = []; peer = cid = null;
+  document.body.classList.remove('in');
+  $('app').classList.add('hide');
+  $('auth').classList.remove('hide');
+  setMode(false);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { markSeen(); if (me) db.doc('users/' + me.uid).set({lastSeen: TS()}, {merge: true}).catch(() => {}); } });
 
-/* sidebar */
-$('q').oninput = () => {
-  clearTimeout(st);
-  const q = $('q').value.trim();
-  if (!q) { hits = []; return draw(); }
-  st = setTimeout(async () => {
-    try { hits = (await user.search(q)).filter(h => h.id !== me.uid); hits.forEach(h => names[h.id] = h.name || 'Someone'); } catch (e) { hits = []; }
-    draw();
-  }, 250);
-};
+/* ---------- sidebar ---------- */
+$('q').oninput = draw;
 function draw() {
   if (!me) return;
-  const q = $('q').value.trim();
+  const q = $('q').value.trim().toLowerCase(), box = $('list');
   let h = '';
   if (q) {
-    h = hits.map(u => `<button class="item" data-u="${esc(u.id)}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm">${esc(u.name || 'Someone')}</div></div></button>`).join('');
-    if (!h) h = '<div class="empty">No one found with that name.</div>';
+    const found = Object.entries(users).filter(([id, u]) => id !== me.uid && ((u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q)));
+    h = found.map(([id, u]) => `<button class="item" data-u="${id}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm">${esc(u.name)}</div><div class="ls">${esc(u.email)}</div></div></button>`).join('');
+    if (!h) h = '<div class="empty">No one found. Ask your friend to create an account first.</div>';
   } else {
-    h = chats.slice().sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)).map(c => {
-      const pid = c.members.find(x => x !== me.uid), n = names[pid] || 'Someone';
-      return `<button class="item" data-u="${esc(pid)}"><div class="av">${esc(ini(n))}</div><div class="mid"><div class="nm"><span>${esc(n)}</span><small>${hm(c.lastAt)}</small></div><div class="ls">${c.lastFrom === me.uid ? 'You: ' : ''}${esc(c.lastMsg || '')}</div></div></button>`;
+    const t = c => c.lastAt ? c.lastAt.toMillis() : Date.now();
+    h = chats.slice().sort((a, b) => t(b) - t(a)).map(c => {
+      const pid = c.members.find(x => x !== me.uid), u = users[pid] || {name: (c.names || {})[pid] || 'Unknown'};
+      return `<button class="item" data-u="${pid}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm"><span>${esc(u.name)}</span><small>${hm(c.lastAt && c.lastAt.toDate())}</small></div><div class="ls">${c.lastFrom === me.uid ? 'You: ' : ''}${esc(c.lastMsg || '')}</div></div></button>`;
     }).join('');
-    if (!h) h = '<div class="empty">No chats yet. Search a person by name above to start one.</div>';
+    if (!h) h = '<div class="empty">No chats yet. Search a friend by name or email above to start one.</div>';
   }
-  $('list').innerHTML = h;
+  box.innerHTML = h;
 }
 $('list').onclick = e => {
   const b = e.target.closest('[data-u]');
-  if (b) { open(b.dataset.u); $('q').value = ''; hits = []; draw(); }
+  if (b) { open(b.dataset.u); $('q').value = ''; draw(); }
 };
 
-/* chat */
+/* ---------- chat ---------- */
 function open(pid) {
+  if (!users[pid]) return;
   peer = pid;
   cid = [me.uid, pid].sort().join('_');
   document.body.classList.add('in');
-  $('none').classList.add('hide');
+  ['none'].forEach(i => $(i).classList.add('hide'));
   ['head', 'msgs', 'send'].forEach(i => $(i).classList.remove('hide'));
-  const n = names[pid] || 'Someone';
-  $('hnm').textContent = n; $('hav').textContent = ini(n);
+  $('hnm').textContent = users[pid].name;
+  $('hav').textContent = ini(users[pid].name);
   $('msgs').innerHTML = '';
   status();
   unsubM && unsubM();
@@ -159,39 +245,40 @@ function open(pid) {
     if (mine !== cid) return;
     const box = $('msgs'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     let unseen = false, h = '';
-    s.docs.forEach(d => {
-      const m = d.data(), isMe = m.from === me.uid;
+    s.forEach(d => {
+      const m = d.data(), isMe = m.from === me.uid, at = m.at ? m.at.toDate() : new Date();
       if (!isMe && !m.seen) unseen = true;
-      h += `<div class="m${isMe ? ' me' : ''}">${esc(m.text)}<span class="t">${hm(m.at)}${isMe ? `<i class="${m.seen ? 'seen' : ''}">${m.seen ? '✓✓' : '✓'}</i>` : ''}</span></div>`;
+      h += `<div class="m${isMe ? ' me' : ''}">${esc(m.text)}<span class="t">${hm(at)}${isMe ? `<i class="${m.seen ? 'seen' : ''}">${m.seen ? '✓✓' : '✓'}</i>` : ''}</span></div>`;
     });
     box.innerHTML = h;
     if (stick || box.dataset.c !== cid) { box.scrollTop = box.scrollHeight; box.dataset.c = cid; }
-    if (unseen) markSeen(s);
+    if (unseen) markSeen();
   });
   setTimeout(() => $('inp').focus(), 50);
 }
-let lastSnap = null;
-function markSeen(s) {
-  if (s) lastSnap = s;
-  if (!cid || document.hidden || !lastSnap) return;
-  lastSnap.docs.forEach(d => { const m = d.data(); if (m.from === peer && !m.seen) db.doc('chats/' + cid + '/messages/' + d.id).update({seen: true}).catch(() => {}); });
+function markSeen() {
+  if (!cid || document.hidden) return;
+  const ref = db.collection('chats/' + cid + '/messages');
+  ref.where('from', '==', peer).where('seen', '==', false).get().then(s => {
+    if (s.empty) return;
+    const b = db.batch(); s.forEach(d => b.update(d.ref, {seen: true})); return b.commit();
+  }).catch(() => {});
 }
 function status() {
-  if (!peer) return;
-  const ms = (users[peer] || {}).lastSeen || 0;
+  if (!peer || !users[peer]) return;
+  const ls = users[peer].lastSeen, ms = ls ? ls.toMillis() : 0;
   $('hst').textContent = ms && Date.now() - ms < 45000 ? 'online' : (ms ? 'last seen ' + new Date(ms).toLocaleString([], {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'}) : '');
 }
-$('back').onclick = () => document.body.classList.remove('in');
+$('back').onclick = () => { document.body.classList.remove('in'); };
 $('send').onsubmit = e => {
   e.preventDefault();
   const text = $('inp').value.trim();
   if (!text || !cid) return;
   $('inp').value = '';
-  const c = cid, now = Date.now();
-  db.doc('chats/' + c).set({members: [me.uid, peer], lastMsg: text, lastFrom: me.uid, lastAt: now}).catch(console.error);
-  db.collection('chats/' + c + '/messages').add({from: me.uid, text, at: now, seen: false}).catch(console.error);
+  const c = cid, p = peer;
+  db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}, lastMsg: text, lastFrom: me.uid, lastAt: TS()}, {merge: true}).catch(console.error);
+  db.collection('chats/' + c + '/messages').add({from: me.uid, text, at: TS(), seen: false}).catch(console.error);
 };
 </script>
-
 </body>
 </html>
