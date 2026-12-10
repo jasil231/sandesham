@@ -89,6 +89,50 @@ button{cursor:pointer;border:0}
 [data-theme=dark] #send{background:#1f2c33}
 [data-theme=dark] #inp{background:#2a3942;color:#e9edef}
 [data-theme=dark] #send button{background:#00a884}
+
+/* ---- vivid colours + features ---- */
+#auth{background:linear-gradient(145deg,#7c3aed,#06b6d4 55%,#ff3d81)}
+#auth h1{background:linear-gradient(90deg,#7c3aed,#06b6d4);-webkit-background-clip:text;background-clip:text;color:transparent}
+#auth .go{background:linear-gradient(90deg,#7c3aed,#06b6d4)}
+#auth .swap{color:#7c3aed}
+.top{background:linear-gradient(120deg,#7c3aed,#06b6d4)}
+.av{box-shadow:0 1px 3px rgba(0,0,0,.2)}
+#chat{background:linear-gradient(160deg,#fdf2ff,#e6f7ff)}
+#msgs{background-image:radial-gradient(rgba(124,58,237,.10) 1.3px,transparent 1.4px)}
+.m.me{background:linear-gradient(135deg,#c9f7d6,#bfeaff)}
+#send{background:rgba(255,255,255,.7)}
+#send button{background:linear-gradient(135deg,#7c3aed,#06b6d4)}
+#send #emb,#send #att{background:transparent;width:38px;height:46px;font-size:22px;border-radius:0}
+.day{align-self:center;background:rgba(124,58,237,.14);color:#5b21b6;padding:3px 12px;border-radius:12px;font-size:12px;margin:8px 0}
+.m img{display:block;max-width:240px;width:100%;border-radius:8px;margin-bottom:3px}
+.bd{background:#ff3d81;color:#fff;border-radius:10px;font-size:12px;font-weight:600;min-width:20px;padding:0 6px;text-align:center;flex:none}
+#emo{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;background:#f3eefc;max-height:150px;overflow:auto}
+#emo button{background:none;font-size:24px;padding:4px}
+.m.me[data-id]{cursor:pointer}
+[data-theme=dark] .top{background:linear-gradient(120deg,#3b1d7a,#0e5e72)}
+[data-theme=dark] #chat{background:#0b1016}
+[data-theme=dark] .m.me{background:linear-gradient(135deg,#5b21b6,#0e7490)}
+[data-theme=dark] #send{background:#161e26}
+[data-theme=dark] #send button{background:linear-gradient(135deg,#7c3aed,#06b6d4)}
+[data-theme=dark] #emo{background:#161e26}
+[data-theme=dark] .day{background:rgba(255,255,255,.08);color:#c4b5fd}
+
+/* ---- calls + voice ---- */
+#send #mic{background:transparent;width:38px;height:46px;font-size:22px;border-radius:0}
+#send #mic.rec{background:#ef4444;border-radius:50%;width:46px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.m audio{display:block;width:240px;max-width:100%;height:38px;margin-bottom:3px}
+#call{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#2e1065,#0e5e72);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom))}
+#rv{position:absolute;width:1px;height:1px;opacity:0}
+#call.vid #rv{inset:0;width:100%;height:100%;opacity:1;object-fit:cover;background:#000}
+#lv{display:none;position:absolute;top:calc(70px + env(safe-area-inset-top));right:12px;width:96px;height:132px;object-fit:cover;border-radius:12px;border:2px solid #fff;z-index:3;background:#000;transform:scaleX(-1)}
+#call.vid #lv{display:block}
+#cinfo{position:relative;z-index:3;text-align:center;margin-top:12vh;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+#cinfo .av{width:96px;height:96px;font-size:40px;margin:0 auto 12px}
+#cinfo b{font-size:24px;display:block}
+#cbtns{position:relative;z-index:3;display:flex;gap:28px}
+#cbtns button{width:68px;height:68px;border-radius:50%;font-size:28px;background:rgba(255,255,255,.22)}
+#cacc{background:#22c55e!important}#cend{background:#ef4444!important}
 </style>
 </head>
 <body>
@@ -114,12 +158,14 @@ button{cursor:pointer;border:0}
  </aside>
  <main id="chat">
   <div id="none">Pick a chat, or search for someone to start a new one.</div>
-  <div class="top hide" id="head"><button id="back" aria-label="Back">←</button><div class="av" id="hav"></div><div style="flex:1;min-width:0"><b id="hnm"></b><div id="hst" style="font-size:12px;opacity:.85"></div></div></div>
+  <div class="top hide" id="head"><button id="back" aria-label="Back">←</button><div class="av" id="hav"></div><div style="flex:1;min-width:0"><b id="hnm"></b><div id="hst" style="font-size:12px;opacity:.85"></div></div><button id="ca" aria-label="Voice call">📞</button><button id="cv" aria-label="Video call">🎥</button></div>
   <div id="msgs" class="hide"></div>
-  <form id="send" class="hide"><input id="inp" placeholder="Type a message" autocomplete="off"><button aria-label="Send">➤</button></form>
+  <div id="emo" class="hide"></div>
+  <form id="send" class="hide"><button type="button" id="emb" aria-label="Emoji">😊</button><button type="button" id="att" aria-label="Send photo">📷</button><button type="button" id="mic" aria-label="Voice message">🎤</button><input id="inp" placeholder="Type a message" autocomplete="off"><button aria-label="Send">➤</button><input type="file" id="fil" accept="image/*" class="hide"></form>
  </main>
 </div>
 
+<div id="call" class="hide"><video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video><div id="cinfo"><div class="av" id="cav"></div><b id="cnm"></b><div id="cst"></div></div><div id="cbtns"><button id="cmute" aria-label="Mute" class="hide">🎤</button><button id="cacc" aria-label="Accept" class="hide">📞</button><button id="cend" aria-label="End call">📵</button></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -140,6 +186,7 @@ const auth = firebase.auth(), db = firebase.firestore();
 const TS = firebase.firestore.FieldValue.serverTimestamp;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col = n => { let h = 0; for (const c of String(n || '?')) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h},65%,45%)`; };
 const ini = n => (n || '?').trim().charAt(0).toUpperCase();
 const hm = d => d ? d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
 
@@ -212,11 +259,11 @@ function start(u) {
   ping(); beat = setInterval(() => { ping(); status(); }, 20000);
   unsubU = db.collection('users').onSnapshot(s => {
     users = {}; s.forEach(d => users[d.id] = d.data());
-    draw(); status();
+    draw(); status(); chats.forEach(handleCall);
   });
   unsubC = db.collection('chats').where('members', 'array-contains', me.uid).onSnapshot(s => {
     chats = s.docs.map(d => ({id: d.id, ...d.data()}));
-    draw();
+    draw(); status();
   });
 }
 function stop() {
@@ -238,13 +285,13 @@ function draw() {
   let h = '';
   if (q) {
     const found = Object.entries(users).filter(([id, u]) => id !== me.uid && ((u.name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q)));
-    h = found.map(([id, u]) => `<button class="item" data-u="${id}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm">${esc(u.name)}</div><div class="ls">${esc(u.email)}</div></div></button>`).join('');
+    h = found.map(([id, u]) => `<button class="item" data-u="${id}"><div class="av" style="background:${col(u.name)}">${esc(ini(u.name))}</div><div class="mid"><div class="nm">${esc(u.name)}</div><div class="ls">${esc(u.email)}</div></div></button>`).join('');
     if (!h) h = '<div class="empty">No one found. Ask your friend to create an account first.</div>';
   } else {
     const t = c => c.lastAt ? c.lastAt.toMillis() : Date.now();
     h = chats.slice().sort((a, b) => t(b) - t(a)).map(c => {
-      const pid = c.members.find(x => x !== me.uid), u = users[pid] || {name: (c.names || {})[pid] || 'Unknown'};
-      return `<button class="item" data-u="${pid}"><div class="av">${esc(ini(u.name))}</div><div class="mid"><div class="nm"><span>${esc(u.name)}</span><small>${hm(c.lastAt && c.lastAt.toDate())}</small></div><div class="ls">${c.lastFrom === me.uid ? 'You: ' : ''}${esc(c.lastMsg || '')}</div></div></button>`;
+      const pid = c.members.find(x => x !== me.uid), u = users[pid] || {name: (c.names || {})[pid] || 'Unknown'}, n = (c.unread || {})[me.uid] || 0;
+      return `<button class="item" data-u="${pid}"><div class="av" style="background:${col(u.name)}">${esc(ini(u.name))}</div><div class="mid"><div class="nm"><span>${esc(u.name)}</span><small>${hm(c.lastAt && c.lastAt.toDate())}</small></div><div class="ls" style="display:flex;justify-content:space-between;gap:8px"><span style="overflow:hidden;text-overflow:ellipsis">${c.lastFrom === me.uid ? 'You: ' : ''}${esc(c.lastMsg || '')}</span>${n ? `<span class="bd">${n}</span>` : ''}</div></div></button>`;
     }).join('');
     if (!h) h = '<div class="empty">No chats yet. Search a friend by name or email above to start one.</div>';
   }
@@ -264,7 +311,7 @@ function open(pid) {
   ['none'].forEach(i => $(i).classList.add('hide'));
   ['head', 'msgs', 'send'].forEach(i => $(i).classList.remove('hide'));
   $('hnm').textContent = users[pid].name;
-  $('hav').textContent = ini(users[pid].name);
+  $('hav').textContent = ini(users[pid].name); $('hav').style.background = col(users[pid].name);
   $('msgs').innerHTML = '';
   status();
   unsubM && unsubM();
@@ -272,11 +319,14 @@ function open(pid) {
   unsubM = db.collection('chats/' + cid + '/messages').orderBy('at').onSnapshot(s => {
     if (mine !== cid) return;
     const box = $('msgs'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-    let unseen = false, h = '';
+    let unseen = false, h = '', lastDay = '';
     s.forEach(d => {
       const m = d.data(), isMe = m.from === me.uid, at = m.at ? m.at.toDate() : new Date();
       if (!isMe && !m.seen) unseen = true;
-      h += `<div class="m${isMe ? ' me' : ''}">${esc(m.text)}<span class="t">${hm(at)}${isMe ? `<i class="${m.seen ? 'seen' : ''}">${m.seen ? '✓✓' : '✓'}</i>` : ''}</span></div>`;
+      const dk = at.toDateString();
+      if (dk !== lastDay) { lastDay = dk; const yd = new Date(Date.now() - 864e5).toDateString(); h += `<div class="day">${dk === new Date().toDateString() ? 'Today' : dk === yd ? 'Yesterday' : at.toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'})}</div>`; }
+      const im = typeof m.img === 'string' && m.img.startsWith('data:image/') ? `<img src="${m.img}" alt="photo">` : '';
+      h += `<div class="m${isMe ? ' me' : ''}" data-id="${d.id}">${im}${typeof m.aud === 'string' && m.aud.startsWith('data:audio/') ? `<audio controls preload="metadata" src="${m.aud}"></audio>` : ''}${m.text ? esc(m.text) : ''}<span class="t">${hm(at)}${isMe ? `<i class="${m.seen ? 'seen' : ''}">${m.seen ? '✓✓' : '✓'}</i>` : ''}</span></div>`;
     });
     box.innerHTML = h;
     if (stick || box.dataset.c !== cid) { box.scrollTop = box.scrollHeight; box.dataset.c = cid; }
@@ -286,6 +336,7 @@ function open(pid) {
 }
 function markSeen() {
   if (!cid || document.hidden) return;
+  if (chats.find(c => c.id === cid && (c.unread || {})[me.uid])) db.doc('chats/' + cid).update({['unread.' + me.uid]: 0}).catch(() => {});
   const ref = db.collection('chats/' + cid + '/messages');
   ref.where('from', '==', peer).where('seen', '==', false).get().then(s => {
     if (s.empty) return;
@@ -294,19 +345,187 @@ function markSeen() {
 }
 function status() {
   if (!peer || !users[peer]) return;
+  const ch = chats.find(c => c.id === cid);
+  if (ch && ch.typing && ch.typing[peer] && Date.now() - ch.typing[peer] < 4000) { $('hst').textContent = 'typing…'; return; }
   const ls = users[peer].lastSeen, ms = ls ? ls.toMillis() : 0;
   $('hst').textContent = ms && Date.now() - ms < 45000 ? 'online' : (ms ? 'last seen ' + new Date(ms).toLocaleString([], {hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short'}) : '');
 }
 $('back').onclick = () => { document.body.classList.remove('in'); };
+function sendMsg(text, img, aud) {
+  if (!cid || (!text && !img && !aud)) return;
+  const c = cid, p = peer;
+  db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}, lastMsg: img ? '📷 Photo' : aud ? '🎤 Voice message' : text, lastFrom: me.uid, lastAt: TS(), unread: {[p]: firebase.firestore.FieldValue.increment(1)}, typing: {[me.uid]: 0}}, {merge: true}).catch(console.error);
+  const m = {from: me.uid, text: text || '', at: TS(), seen: false};
+  if (img) m.img = img;
+  if (aud) m.aud = aud;
+  db.collection('chats/' + c + '/messages').add(m).catch(console.error);
+}
 $('send').onsubmit = e => {
   e.preventDefault();
-  const text = $('inp').value.trim();
-  if (!text || !cid) return;
-  $('inp').value = '';
-  const c = cid, p = peer;
-  db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}, lastMsg: text, lastFrom: me.uid, lastAt: TS()}, {merge: true}).catch(console.error);
-  db.collection('chats/' + c + '/messages').add({from: me.uid, text, at: TS(), seen: false}).catch(console.error);
+  const t = $('inp').value.trim();
+  if (!t) return;
+  $('inp').value = ''; $('emo').classList.add('hide');
+  sendMsg(t);
 };
+const EM = ['😀','😂','😍','🥰','😎','😢','😭','😡','👍','👎','🙏','👏','🔥','❤️','💔','🎉','⚽','🏆','😅','🤝','🙌','😘','😴','🤔','😜','🥳','💯','✅','❌','🌹','☕','🍕'];
+$('emo').innerHTML = EM.map(x => `<button type="button">${x}</button>`).join('');
+$('emo').onclick = e => { if (e.target.tagName === 'BUTTON') { $('inp').value += e.target.textContent; $('inp').focus(); } };
+$('emb').onclick = () => $('emo').classList.toggle('hide');
+$('att').onclick = () => $('fil').click();
+$('fil').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !cid) return;
+  const im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 800 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+    cv.width = im.width * k; cv.height = im.height * k;
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+    const d = cv.toDataURL('image/jpeg', .6);
+    URL.revokeObjectURL(im.src);
+    if (d.length > 700000) return alert('Photo is too large');
+    sendMsg('', d);
+  };
+  im.src = URL.createObjectURL(f);
+};
+let lt = 0;
+$('inp').oninput = () => {
+  if (!cid || Date.now() - lt < 2500 || !chats.find(c => c.id === cid)) return;
+  lt = Date.now();
+  db.doc('chats/' + cid).update({['typing.' + me.uid]: Date.now()}).catch(() => {});
+};
+$('msgs').onclick = e => {
+  if (e.target.tagName === 'AUDIO') return;
+  const el = e.target.closest('.m.me[data-id]');
+  if (el && cid && confirm('Delete this message for everyone?')) db.doc('chats/' + cid + '/messages/' + el.dataset.id).delete().catch(() => {});
+};
+setInterval(status, 2000);
+
+/* ---- voice messages ---- */
+let rec = null, chunks = [], recT = null;
+$('mic').onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  if (!cid) return;
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({audio: true}); } catch (e) { return alert('Allow microphone access.'); }
+  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+  rec = new MediaRecorder(st, mt ? {mimeType: mt, audioBitsPerSecond: 24000} : {audioBitsPerSecond: 24000});
+  chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    clearTimeout(recT); st.getTracks().forEach(t => t.stop());
+    const blob = new Blob(chunks, {type: rec.mimeType || mt || 'audio/webm'});
+    rec = null; $('mic').classList.remove('rec'); $('inp').placeholder = 'Type a message';
+    if (blob.size < 800) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      const d = String(fr.result).replace(/^data:(video|application)\//, 'data:audio/');
+      if (d.length > 800000) return alert('Voice message is too long');
+      sendMsg('', null, d);
+    };
+    fr.readAsDataURL(blob);
+  };
+  rec.start(); $('mic').classList.add('rec'); $('inp').placeholder = 'Recording… tap 🎤 to send';
+  recT = setTimeout(() => rec && rec.stop(), 60000);
+};
+
+/* ---- voice / video calls (WebRTC, signalling via Firestore) ---- */
+const ICE = {iceServers: [{urls: 'stun:stun.l.google.com:19302'}, {urls: 'stun:stun1.l.google.com:19302'}]};
+const FV = firebase.firestore.FieldValue;
+let pc = null, stream = null, callRole = null, callCid = null, ringT = null, seenIce = 0, ansSet = false, iceQ = [], docReady = false, muted = false;
+function cui(state, text) {
+  $('call').classList.remove('hide');
+  $('cst').textContent = text;
+  $('cacc').classList.toggle('hide', state !== 'in');
+  $('cmute').classList.toggle('hide', state !== 'live');
+}
+function cleanup() {
+  clearTimeout(ringT);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (pc) pc.close();
+  pc = stream = callRole = callCid = null; seenIce = 0; ansSet = false; iceQ = []; docReady = false; muted = false;
+  $('rv').srcObject = null; $('lv').srcObject = null;
+  $('cmute').textContent = '🎤';
+  $('call').classList.add('hide'); $('call').classList.remove('vid');
+}
+function hang() {
+  const c = callCid;
+  if (c) db.doc('chats/' + c).update({'call.status': callRole === 'callee' && !pc ? 'declined' : 'ended'}).catch(() => {});
+  cleanup();
+}
+async function media(video) {
+  stream = await navigator.mediaDevices.getUserMedia({audio: true, video: video ? {facingMode: 'user'} : false});
+  $('lv').srcObject = stream;
+  $('call').classList.toggle('vid', video);
+}
+function mkpc(role, c) {
+  pc = new RTCPeerConnection(ICE);
+  stream.getTracks().forEach(t => pc.addTrack(t, stream));
+  pc.ontrack = e => { $('rv').srcObject = e.streams[0]; $('rv').play().catch(() => {}); };
+  pc.onicecandidate = e => {
+    if (!e.candidate) return;
+    const j = JSON.stringify(e.candidate);
+    if (role === 'caller' && !docReady) iceQ.push(j);
+    else db.doc('chats/' + c).update({['call.' + role + 'Ice']: FV.arrayUnion(j)}).catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (!pc) return;
+    if (pc.connectionState === 'connected') { clearTimeout(ringT); cui('live', 'Connected'); }
+    if (pc.connectionState === 'failed') hang();
+  };
+}
+function setCaller(n) { $('cnm').textContent = n; $('cav').textContent = ini(n); $('cav').style.background = col(n); }
+async function startCall(video) {
+  if (!cid || pc || callCid) return;
+  const c = cid, p = peer;
+  try { await media(video); } catch (e) { cleanup(); return alert('Allow microphone' + (video ? ' and camera' : '') + ' access to call.'); }
+  callRole = 'caller'; callCid = c;
+  setCaller(users[p].name); cui('out', 'Calling…');
+  mkpc('caller', c);
+  const off = await pc.createOffer(); await pc.setLocalDescription(off);
+  await db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}}, {merge: true});
+  await db.doc('chats/' + c).update({call: {from: me.uid, to: p, type: video ? 'video' : 'audio', status: 'ringing', offer: {type: off.type, sdp: off.sdp}, callerIce: [], calleeIce: [], t: Date.now()}});
+  docReady = true;
+  if (iceQ.length) db.doc('chats/' + c).update({'call.callerIce': FV.arrayUnion(...iceQ)}).catch(() => {});
+  iceQ = [];
+  ringT = setTimeout(() => { if (pc && pc.connectionState !== 'connected') hang(); }, 45000);
+}
+function handleCall(ch) {
+  const k = ch.call;
+  if (!k || !me) return;
+  if (k.to === me.uid && k.status === 'ringing' && !pc && !callCid && Date.now() - k.t < 45000) {
+    callCid = ch.id; callRole = 'callee';
+    setCaller(users[k.from] ? users[k.from].name : 'Someone');
+    cui('in', 'Incoming ' + k.type + ' call…');
+    if (navigator.vibrate) navigator.vibrate([300, 200, 300]);
+    return;
+  }
+  if (callCid !== ch.id) return;
+  if (k.status === 'ended' || k.status === 'declined') { cleanup(); return; }
+  if (!pc) return;
+  if (callRole === 'caller' && k.answer && !ansSet) {
+    ansSet = true;
+    pc.setRemoteDescription(k.answer).then(() => { const c2 = chats.find(x => x.id === callCid); if (c2) handleCall(c2); }).catch(() => {});
+    return;
+  }
+  const list = callRole === 'caller' ? k.calleeIce : k.callerIce;
+  if (list && pc.remoteDescription) while (seenIce < list.length) pc.addIceCandidate(JSON.parse(list[seenIce++])).catch(() => {});
+}
+$('cacc').onclick = async () => {
+  const ch = chats.find(c => c.id === callCid);
+  if (!ch || !ch.call) return cleanup();
+  const k = ch.call;
+  try { await media(k.type === 'video'); } catch (e) { alert('Allow microphone access to answer.'); return hang(); }
+  mkpc('callee', callCid);
+  await pc.setRemoteDescription(k.offer);
+  const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+  await db.doc('chats/' + callCid).update({'call.answer': {type: ans.type, sdp: ans.sdp}, 'call.status': 'active'});
+  cui('live', 'Connecting…');
+  const c2 = chats.find(c => c.id === callCid); if (c2) handleCall(c2);
+};
+$('cend').onclick = hang;
+$('cmute').onclick = () => { muted = !muted; if (stream) stream.getAudioTracks().forEach(t => t.enabled = !muted); $('cmute').textContent = muted ? '🔇' : '🎤'; };
+$('ca').onclick = () => startCall(false);
+$('cv').onclick = () => startCall(true);
 </script>
 <script>
 (function(){var r=document.documentElement,m=document.querySelector('meta[name=theme-color]');
