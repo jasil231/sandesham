@@ -152,10 +152,14 @@ button{cursor:pointer;border:0}
 <div id="auth" class="hide">
  <form id="authForm">
   <h1>Sandesham</h1>
-  <p class="sub" id="sub">Enter your email to receive a secure login link</p>
+  <p class="sub" id="sub">Log in to start chatting</p>
+  <input id="name" placeholder="Your name" autocomplete="name" class="hide">
   <input id="email" type="email" placeholder="Email" autocomplete="email" required>
-  <div id="err" role="alert" aria-live="polite"></div>
-  <button class="go" id="go">Send Login Link</button>
+  <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6">
+  <div id="err" role="alert"></div>
+  <button class="go" id="go">Log in</button>
+  <button type="button" class="swap" id="swap">New here? Create an account</button>
+  <button type="button" class="swap" id="lk">Sign in with an email link instead</button>
  </form>
 </div>
 
@@ -212,35 +216,55 @@ try {
   document.head.appendChild(l);
 } catch (e) {}
 
-/* ---------- passwordless email-link auth ---------- */
-$('authForm').onsubmit = async e => {
-  e.preventDefault();
-  $('err').textContent = ''; $('err').style.color = '';
-  $('go').disabled = true;
-  const email = $('email').value.trim();
-  try {
-    const actionCodeSettings = {
-      url: location.origin + location.pathname,
-      handleCodeInApp: true
-    };
-    await auth.sendSignInLinkToEmail(email, actionCodeSettings);
-    try { localStorage.setItem('emailForSignIn', email); } catch (x) {}
-    $('err').style.color = '#188038';
-    $('err').textContent = 'Login link sent! Open your email and tap the link to enter Sandesham. Check Spam too.';
-  } catch (x) {
-    $('err').textContent = friendly(x);
-  }
-  $('go').disabled = false;
-};
+/* ---------- auth ---------- */
+let signup = false;
+function setMode(s) {
+  signup = s;
+  $('name').classList.toggle('hide', !s);
+  $('name').required = s;
+  $('go').textContent = s ? 'Create account' : 'Log in';
+  $('sub').textContent = s ? 'Create an account to start chatting' : 'Log in to start chatting';
+  $('swap').textContent = s ? 'Already have an account? Log in' : 'New here? Create an account';
+  $('pw').autocomplete = s ? 'new-password' : 'current-password';
+  $('err').textContent = '';
+}
+$('swap').onclick = () => setMode(!signup);
 
 const friendly = e => ({
+  'auth/invalid-credential': 'Email or password is wrong.',
+  'auth/user-not-found': 'No account with this email. Create one first.',
+  'auth/wrong-password': 'Email or password is wrong.',
+  'auth/email-already-in-use': 'This email already has an account. Log in instead.',
+  'auth/weak-password': 'Password needs at least 6 characters.',
   'auth/invalid-email': 'Enter a valid email address.',
   'auth/invalid-action-code': 'This link is expired or already used. Request a new one.',
-  'auth/operation-not-allowed': 'Enable Email link (passwordless sign-in) in Firebase Authentication.',
+  'auth/operation-not-allowed': 'Turn on Email link sign-in in Firebase first.',
   'auth/unauthorized-continue-uri': 'Add jasil231.github.io to Authorized domains in Firebase.',
   'auth/network-request-failed': 'No internet connection.'
 }[e.code] || e.message);
 
+$('authForm').onsubmit = async e => {
+  e.preventDefault();
+  $('err').textContent = ''; $('err').style.color = '';
+  $('go').disabled = true;
+  const email = $('email').value.trim(), pw = $('pw').value, name = $('name').value.trim();
+  try {
+    if (linkMode) {
+      await auth.sendSignInLinkToEmail(email, {url: location.href.split('?')[0].split('#')[0], handleCodeInApp: true});
+      try { localStorage.setItem('emailForSignIn', email); } catch (x) {}
+      $('err').style.color = '#188038';
+      $('err').textContent = 'Login link sent! Open your email on this phone and tap the link. Check Spam too.';
+    } else if (signup) {
+      const c = await auth.createUserWithEmailAndPassword(email, pw);
+      await c.user.updateProfile({displayName: name});
+      me = {uid: c.user.uid, name, email: email.toLowerCase()};
+      await db.doc('users/' + me.uid).set({name, email: me.email, lastSeen: TS()});
+    } else {
+      await auth.signInWithEmailAndPassword(email, pw);
+    }
+  } catch (x) { $('err').textContent = friendly(x); }
+  $('go').disabled = false;
+};
 $('out').onclick = () => auth.signOut();
 
 auth.onAuthStateChanged(u => {
@@ -415,35 +439,32 @@ $('msgs').onclick = e => {
 };
 setInterval(status, 2000);
 
-/* ---- finish passwordless email-link sign-in ---- */
+/* ---- email link login ---- */
+let linkMode = false;
+$('lk').onclick = () => {
+  linkMode = !linkMode;
+  setMode(false);
+  $('pw').classList.toggle('hide', linkMode); $('pw').required = !linkMode;
+  $('swap').classList.toggle('hide', linkMode);
+  $('go').textContent = linkMode ? 'Send login link' : 'Log in';
+  $('lk').textContent = linkMode ? 'Use a password instead' : 'Sign in with an email link instead';
+  $('sub').textContent = linkMode ? 'We will email you a login link' : 'Log in to start chatting';
+};
 if (auth.isSignInWithEmailLink(location.href)) {
-  (async () => {
-    let email = null;
-    try { email = localStorage.getItem('emailForSignIn'); } catch (e) {}
-    if (!email) email = prompt('Enter the same email address where you received the login link:');
-    if (!email) {
-      $('auth').classList.remove('hide');
-      $('err').textContent = 'Enter your email address to finish signing in.';
-      return;
+  let em = null;
+  try { em = localStorage.getItem('emailForSignIn'); } catch (e) {}
+  if (!em) em = prompt('Confirm your email to finish signing in');
+  if (em) auth.signInWithEmailLink(em.trim(), location.href).then(async r => {
+    try { localStorage.removeItem('emailForSignIn'); } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+    if (!r.user.displayName) {
+      const n = (prompt('Your name?') || '').trim() || em.split('@')[0];
+      await r.user.updateProfile({displayName: n});
+      me = {uid: r.user.uid, name: n, email: em.toLowerCase()};
+      $('me').textContent = n;
+      await db.doc('users/' + r.user.uid).set({name: n, email: em.toLowerCase(), lastSeen: TS()}, {merge: true});
     }
-    try {
-      const result = await auth.signInWithEmailLink(email.trim(), location.href);
-      try { localStorage.removeItem('emailForSignIn'); } catch (e) {}
-      history.replaceState(null, '', location.pathname);
-      if (!result.user.displayName) {
-        const displayName = (prompt('Your name?') || '').trim() || email.split('@')[0];
-        await result.user.updateProfile({displayName});
-        me = {uid: result.user.uid, name: displayName, email: email.trim().toLowerCase()};
-        $('me').textContent = displayName;
-        await db.doc('users/' + result.user.uid).set({
-          name: displayName, email: email.trim().toLowerCase(), lastSeen: TS()
-        }, {merge: true});
-      }
-    } catch (x) {
-      $('auth').classList.remove('hide');
-      $('err').textContent = friendly(x);
-    }
-  })();
+  }).catch(x => { $('err').textContent = friendly(x); });
 }
 
 /* ---- groups ---- */
