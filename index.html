@@ -150,17 +150,12 @@ button{cursor:pointer;border:0}
 <body>
 
 <div id="auth" class="hide">
- <form id="authForm">
+ <form id="authForm" onsubmit="return false">
   <h1>Sandesham</h1>
-  <p class="sub" id="sub">Log in to start chatting</p>
-  <input id="name" placeholder="Your name" autocomplete="name" class="hide">
-  <input id="email" type="email" placeholder="Email" autocomplete="email" required>
-  <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6">
+  <p class="sub">Sign in to start chatting</p>
+  <button type="button" class="go" id="google">Continue with Google</button>
   <div id="err" role="alert"></div>
-  <button class="go" id="go">Log in</button>
-  <button type="button" class="swap" id="swap">New here? Create an account</button>
-  <button type="button" class="swap" id="lk">Sign in with an email link instead</button>
- </form>
+</form>
 </div>
 
 <div id="app" class="hide">
@@ -217,54 +212,24 @@ try {
 } catch (e) {}
 
 /* ---------- auth ---------- */
-let signup = false;
-function setMode(s) {
-  signup = s;
-  $('name').classList.toggle('hide', !s);
-  $('name').required = s;
-  $('go').textContent = s ? 'Create account' : 'Log in';
-  $('sub').textContent = s ? 'Create an account to start chatting' : 'Log in to start chatting';
-  $('swap').textContent = s ? 'Already have an account? Log in' : 'New here? Create an account';
-  $('pw').autocomplete = s ? 'new-password' : 'current-password';
-  $('err').textContent = '';
-}
-$('swap').onclick = () => setMode(!signup);
-
 const friendly = e => ({
-  'auth/invalid-credential': 'Email or password is wrong.',
-  'auth/user-not-found': 'No account with this email. Create one first.',
-  'auth/wrong-password': 'Email or password is wrong.',
-  'auth/email-already-in-use': 'This email already has an account. Log in instead.',
-  'auth/weak-password': 'Password needs at least 6 characters.',
-  'auth/invalid-email': 'Enter a valid email address.',
-  'auth/invalid-action-code': 'This link is expired or already used. Request a new one.',
-  'auth/operation-not-allowed': 'Turn on Email link sign-in in Firebase first.',
-  'auth/unauthorized-continue-uri': 'Add jasil231.github.io to Authorized domains in Firebase.',
+  'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+  'auth/cancelled-popup-request': 'Sign-in was cancelled.',
+  'auth/unauthorized-domain': 'Add jasil231.github.io to Authorized domains in Firebase.',
+  'auth/operation-not-allowed': 'Turn on Google sign-in in Firebase first.',
   'auth/network-request-failed': 'No internet connection.'
 }[e.code] || e.message);
 
-$('authForm').onsubmit = async e => {
-  e.preventDefault();
-  $('err').textContent = ''; $('err').style.color = '';
-  $('go').disabled = true;
-  const email = $('email').value.trim(), pw = $('pw').value, name = $('name').value.trim();
-  try {
-    if (linkMode) {
-      await auth.sendSignInLinkToEmail(email, {url: location.href.split('?')[0].split('#')[0], handleCodeInApp: true});
-      try { localStorage.setItem('emailForSignIn', email); } catch (x) {}
-      $('err').style.color = '#188038';
-      $('err').textContent = 'Login link sent! Open your email on this phone and tap the link. Check Spam too.';
-    } else if (signup) {
-      const c = await auth.createUserWithEmailAndPassword(email, pw);
-      await c.user.updateProfile({displayName: name});
-      me = {uid: c.user.uid, name, email: email.toLowerCase()};
-      await db.doc('users/' + me.uid).set({name, email: me.email, lastSeen: TS()});
-    } else {
-      await auth.signInWithEmailAndPassword(email, pw);
-    }
-  } catch (x) { $('err').textContent = friendly(x); }
-  $('go').disabled = false;
+$('google').onclick = async () => {
+  $('err').textContent = '';
+  const prov = new firebase.auth.GoogleAuthProvider();
+  try { await auth.signInWithPopup(prov); }
+  catch (x) {
+    if (x.code === 'auth/popup-blocked') { try { await auth.signInWithRedirect(prov); return; } catch (y) { x = y; } }
+    $('err').textContent = friendly(x);
+  }
 };
+auth.getRedirectResult().catch(x => { $('err').textContent = friendly(x); });
 $('out').onclick = () => auth.signOut();
 
 auth.onAuthStateChanged(u => {
@@ -295,7 +260,6 @@ function stop() {
   document.body.classList.remove('in');
   $('app').classList.add('hide');
   $('auth').classList.remove('hide');
-  setMode(false);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { markSeen(); if (me) db.doc('users/' + me.uid).set({lastSeen: TS()}, {merge: true}).catch(() => {}); } });
 
@@ -439,184 +403,6 @@ $('msgs').onclick = e => {
 };
 setInterval(status, 2000);
 
-/* ---- email link login ---- */
-let linkMode = false;
-$('lk').onclick = () => {
-  linkMode = !linkMode;
-  setMode(false);
-  $('pw').classList.toggle('hide', linkMode); $('pw').required = !linkMode;
-  $('swap').classList.toggle('hide', linkMode);
-  $('go').textContent = linkMode ? 'Send login link' : 'Log in';
-  $('lk').textContent = linkMode ? 'Use a password instead' : 'Sign in with an email link instead';
-  $('sub').textContent = linkMode ? 'We will email you a login link' : 'Log in to start chatting';
-};
-if (auth.isSignInWithEmailLink(location.href)) {
-  let em = null;
-  try { em = localStorage.getItem('emailForSignIn'); } catch (e) {}
-  if (!em) em = prompt('Confirm your email to finish signing in');
-  if (em) auth.signInWithEmailLink(em.trim(), location.href).then(async r => {
-    try { localStorage.removeItem('emailForSignIn'); } catch (e) {}
-    history.replaceState(null, '', location.pathname);
-    if (!r.user.displayName) {
-      const n = (prompt('Your name?') || '').trim() || em.split('@')[0];
-      await r.user.updateProfile({displayName: n});
-      me = {uid: r.user.uid, name: n, email: em.toLowerCase()};
-      $('me').textContent = n;
-      await db.doc('users/' + r.user.uid).set({name: n, email: em.toLowerCase(), lastSeen: TS()}, {merge: true});
-    }
-  }).catch(x => { $('err').textContent = friendly(x); });
-}
-
-/* ---- groups ---- */
-$('ng').onclick = () => {
-  const list = Object.entries(users).filter(([id]) => id !== me.uid);
-  $('gl').innerHTML = list.length ? list.map(([id, u]) => `<label><input type="checkbox" value="${esc(id)}"><span class="av" style="background:${col(u.name)};width:34px;height:34px;font-size:15px">${esc(ini(u.name))}</span>${esc(u.name)}</label>`).join('') : '<div class="empty">No other users yet.</div>';
-  $('gname').value = '';
-  $('gm').classList.remove('hide');
-};
-$('gc').onclick = () => $('gm').classList.add('hide');
-$('gok').onclick = async () => {
-  const name = $('gname').value.trim(), ids = [...$('gl').querySelectorAll('input:checked')].map(i => i.value);
-  if (!name) return alert('Enter a group name');
-  if (!ids.length) return alert('Pick at least one member');
-  const id = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const names = {[me.uid]: me.name};
-  ids.forEach(i => names[i] = users[i].name);
-  $('gok').disabled = true;
-  try {
-    await db.doc('chats/' + id).set({isGroup: true, gname: name, members: [me.uid, ...ids], names, creator: me.uid, lastMsg: 'Group created', lastFrom: me.uid, lastAt: TS(), unread: {}, typing: {}});
-    $('gm').classList.add('hide');
-    setTimeout(() => open(null, id), 300);
-  } catch (e) { alert('Could not create group: ' + e.message); }
-  $('gok').disabled = false;
-};
-
-/* ---- voice messages ---- */
-let rec = null, chunks = [], recT = null;
-$('mic').onclick = async () => {
-  if (rec) { rec.stop(); return; }
-  if (!cid) return;
-  let st;
-  try { st = await navigator.mediaDevices.getUserMedia({audio: true}); } catch (e) { return alert('Allow microphone access.'); }
-  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
-  rec = new MediaRecorder(st, mt ? {mimeType: mt, audioBitsPerSecond: 24000} : {audioBitsPerSecond: 24000});
-  chunks = [];
-  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-  rec.onstop = () => {
-    clearTimeout(recT); st.getTracks().forEach(t => t.stop());
-    const blob = new Blob(chunks, {type: rec.mimeType || mt || 'audio/webm'});
-    rec = null; $('mic').classList.remove('rec'); $('inp').placeholder = 'Type a message';
-    if (blob.size < 800) return;
-    const fr = new FileReader();
-    fr.onload = () => {
-      const d = String(fr.result).replace(/^data:(video|application)\//, 'data:audio/');
-      if (d.length > 800000) return alert('Voice message is too long');
-      sendMsg('', null, d);
-    };
-    fr.readAsDataURL(blob);
-  };
-  rec.start(); $('mic').classList.add('rec'); $('inp').placeholder = 'Recording… tap 🎤 to send';
-  recT = setTimeout(() => rec && rec.stop(), 60000);
-};
-
-/* ---- voice / video calls (WebRTC, signalling via Firestore) ---- */
-const ICE = {iceServers: [{urls: 'stun:stun.l.google.com:19302'}, {urls: 'stun:stun1.l.google.com:19302'}]};
-const FV = firebase.firestore.FieldValue;
-let pc = null, stream = null, callRole = null, callCid = null, ringT = null, seenIce = 0, ansSet = false, iceQ = [], docReady = false, muted = false;
-function cui(state, text) {
-  $('call').classList.remove('hide');
-  $('cst').textContent = text;
-  $('cacc').classList.toggle('hide', state !== 'in');
-  $('cmute').classList.toggle('hide', state !== 'live');
-}
-function cleanup() {
-  clearTimeout(ringT);
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  if (pc) pc.close();
-  pc = stream = callRole = callCid = null; seenIce = 0; ansSet = false; iceQ = []; docReady = false; muted = false;
-  $('rv').srcObject = null; $('lv').srcObject = null;
-  $('cmute').textContent = '🎤';
-  $('call').classList.add('hide'); $('call').classList.remove('vid');
-}
-function hang() {
-  const c = callCid;
-  if (c) db.doc('chats/' + c).update({'call.status': callRole === 'callee' && !pc ? 'declined' : 'ended'}).catch(() => {});
-  cleanup();
-}
-async function media(video) {
-  stream = await navigator.mediaDevices.getUserMedia({audio: true, video: video ? {facingMode: 'user'} : false});
-  $('lv').srcObject = stream;
-  $('call').classList.toggle('vid', video);
-}
-function mkpc(role, c) {
-  pc = new RTCPeerConnection(ICE);
-  stream.getTracks().forEach(t => pc.addTrack(t, stream));
-  pc.ontrack = e => { $('rv').srcObject = e.streams[0]; $('rv').play().catch(() => {}); };
-  pc.onicecandidate = e => {
-    if (!e.candidate) return;
-    const j = JSON.stringify(e.candidate);
-    if (role === 'caller' && !docReady) iceQ.push(j);
-    else db.doc('chats/' + c).update({['call.' + role + 'Ice']: FV.arrayUnion(j)}).catch(() => {});
-  };
-  pc.onconnectionstatechange = () => {
-    if (!pc) return;
-    if (pc.connectionState === 'connected') { clearTimeout(ringT); cui('live', 'Connected'); }
-    if (pc.connectionState === 'failed') hang();
-  };
-}
-function setCaller(n) { $('cnm').textContent = n; $('cav').textContent = ini(n); $('cav').style.background = col(n); }
-async function startCall(video) {
-  if (!cid || pc || callCid) return;
-  const c = cid, p = peer;
-  try { await media(video); } catch (e) { cleanup(); return alert('Allow microphone' + (video ? ' and camera' : '') + ' access to call.'); }
-  callRole = 'caller'; callCid = c;
-  setCaller(users[p].name); cui('out', 'Calling…');
-  mkpc('caller', c);
-  const off = await pc.createOffer(); await pc.setLocalDescription(off);
-  await db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}}, {merge: true});
-  await db.doc('chats/' + c).update({call: {from: me.uid, to: p, type: video ? 'video' : 'audio', status: 'ringing', offer: {type: off.type, sdp: off.sdp}, callerIce: [], calleeIce: [], t: Date.now()}});
-  docReady = true;
-  if (iceQ.length) db.doc('chats/' + c).update({'call.callerIce': FV.arrayUnion(...iceQ)}).catch(() => {});
-  iceQ = [];
-  ringT = setTimeout(() => { if (pc && pc.connectionState !== 'connected') hang(); }, 45000);
-}
-function handleCall(ch) {
-  const k = ch.call;
-  if (!k || !me) return;
-  if (k.to === me.uid && k.status === 'ringing' && !pc && !callCid && Date.now() - k.t < 45000) {
-    callCid = ch.id; callRole = 'callee';
-    setCaller(users[k.from] ? users[k.from].name : 'Someone');
-    cui('in', 'Incoming ' + k.type + ' call…');
-    if (navigator.vibrate) navigator.vibrate([300, 200, 300]);
-    return;
-  }
-  if (callCid !== ch.id) return;
-  if (k.status === 'ended' || k.status === 'declined') { cleanup(); return; }
-  if (!pc) return;
-  if (callRole === 'caller' && k.answer && !ansSet) {
-    ansSet = true;
-    pc.setRemoteDescription(k.answer).then(() => { const c2 = chats.find(x => x.id === callCid); if (c2) handleCall(c2); }).catch(() => {});
-    return;
-  }
-  const list = callRole === 'caller' ? k.calleeIce : k.callerIce;
-  if (list && pc.remoteDescription) while (seenIce < list.length) pc.addIceCandidate(JSON.parse(list[seenIce++])).catch(() => {});
-}
-$('cacc').onclick = async () => {
-  const ch = chats.find(c => c.id === callCid);
-  if (!ch || !ch.call) return cleanup();
-  const k = ch.call;
-  try { await media(k.type === 'video'); } catch (e) { alert('Allow microphone access to answer.'); return hang(); }
-  mkpc('callee', callCid);
-  await pc.setRemoteDescription(k.offer);
-  const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
-  await db.doc('chats/' + callCid).update({'call.answer': {type: ans.type, sdp: ans.sdp}, 'call.status': 'active'});
-  cui('live', 'Connecting…');
-  const c2 = chats.find(c => c.id === callCid); if (c2) handleCall(c2);
-};
-$('cend').onclick = hang;
-$('cmute').onclick = () => { muted = !muted; if (stream) stream.getAudioTracks().forEach(t => t.enabled = !muted); $('cmute').textContent = muted ? '🔇' : '🎤'; };
-$('ca').onclick = () => startCall(false);
-$('cv').onclick = () => startCall(true);
 </script>
 <script>
 (function(){var r=document.documentElement,m=document.querySelector('meta[name=theme-color]');
