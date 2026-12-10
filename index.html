@@ -9,6 +9,7 @@
 <title>Sandesham</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sandesham">
@@ -257,13 +258,19 @@ body{font-size:var(--fs,16px)}
 #sv_bar small{display:block;opacity:.7;font-size:12px}
 #sv_body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:26px;font-weight:600;overflow:hidden}
 #sv_body img{max-width:100%;max-height:75%;object-fit:contain;border-radius:8px}
+.logo{width:84px;height:84px;border-radius:22%;display:block;margin:0 auto 4px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#authForm .sub{text-align:center}
+#brand{display:flex;align-items:center;gap:10px;padding:8px 14px 8px}
+#brand img{width:30px;height:30px;border-radius:22%;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#brand b{font-size:20px;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
 </style>
 </head>
 <body>
 
 <div id="auth" class="hide">
  <form id="authForm">
-  <h1>Sandesham</h1>
+  <img class="logo" src="icon-192.png" alt="">
+  <h1 style="text-align:center">Sandesham</h1>
   <p class="sub" id="sub">Log in to start chatting</p>
   <input id="name" placeholder="Your name" autocomplete="name" class="hide">
   <input id="email" type="email" placeholder="Email" autocomplete="email" required>
@@ -277,13 +284,14 @@ body{font-size:var(--fs,16px)}
 
 <div id="app" class="hide">
  <aside id="side">
+  <div id="brand"><img src="icon-192.png" alt=""><b>Sandesham</b></div>
   <div class="top"><div class="av" id="mav" style="width:38px;height:38px;font-size:17px;cursor:pointer"></div><b id="me" style="cursor:pointer">Chats</b><button id="ng" aria-label="New group">👥</button><button id="th" aria-label="Switch theme">◐</button><button id="set" aria-label="Settings">⚙️</button></div>
   <input id="q" type="search" placeholder="Search people by name or email">
   <div id="stat"></div>
   <div id="list"></div>
  </aside>
  <main id="chat">
-  <div id="none">Pick a chat, or search for someone to start a new one.</div>
+  <div id="none"><div><img class="logo" style="width:110px;height:110px" src="icon-192.png" alt=""><p>Pick a chat, or search for someone<br>to start a new one.</p></div></div>
   <div class="top hide" id="head"><button id="back" aria-label="Back">←</button><div class="av" id="hav"></div><div style="flex:1;min-width:0"><b id="hnm"></b><div id="hst" style="font-size:12px;opacity:.85"></div></div><button id="ca" aria-label="Voice call"><svg class="ib" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></button><button id="cv" aria-label="Video call"><svg class="ib" viewBox="0 0 24 24"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button><button id="cm" aria-label="Chat menu">⋮</button></div>
   <input id="sq" class="hide" placeholder="Search in this chat" type="search"><div id="msgs" class="hide"></div>
   <div id="rb" class="hide"><span id="rbt"></span><button type="button" id="rbx" aria-label="Cancel">✕</button></div>
