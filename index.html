@@ -205,6 +205,7 @@ body{font-size:var(--fs,16px)}
   <div id="err" role="alert"></div>
   <button class="go" id="go">Log in</button>
   <button type="button" class="swap" id="swap">New here? Create an account</button>
+  <button type="button" class="swap" id="forgot">Forgot password?</button>
 </form>
 </div>
 
@@ -292,9 +293,20 @@ function setMode(on) {
   $('sub').textContent = on ? 'Create an account to start chatting' : 'Log in to start chatting';
   $('swap').textContent = on ? 'Already have an account? Log in' : 'New here? Create an account';
   $('pw').autocomplete = on ? 'new-password' : 'current-password';
+  $('forgot').classList.toggle('hide', on);
   $('err').textContent = '';
 }
 $('swap').onclick = () => setMode(!signup);
+$('forgot').onclick = async () => {
+  const email = $('email').value.trim();
+  $('err').style.color = '';
+  if (!email) { $('err').textContent = 'Type your email above first, then tap Forgot password.'; $('email').focus(); return; }
+  try {
+    await auth.sendPasswordResetEmail(email);
+    $('err').style.color = '#188038';
+    $('err').textContent = 'Password reset link sent to ' + email + '. Check your inbox and Spam folder.';
+  } catch (x) { $('err').textContent = friendly(x); }
+};
 
 const friendly = e => ({
   'auth/invalid-credential': 'Email or password is wrong.',
@@ -303,12 +315,15 @@ const friendly = e => ({
   'auth/email-already-in-use': 'This email already has an account. Log in instead.',
   'auth/weak-password': 'Password needs at least 6 characters.',
   'auth/invalid-email': 'Enter a valid email address.',
+  'auth/missing-email': 'Type your email first.',
+  'auth/too-many-requests': 'Too many attempts. Try again later.',
+  'auth/quota-exceeded': 'Too many emails sent today. Try again tomorrow.',
   'auth/network-request-failed': 'No internet connection.'
 }[e.code] || e.message);
 
 $('authForm').onsubmit = async e => {
   e.preventDefault();
-  $('err').textContent = '';
+  $('err').textContent = ''; $('err').style.color = '';
   $('go').disabled = true;
   const email = $('email').value.trim(), pw = $('pw').value, name = $('name').value.trim();
   try {
