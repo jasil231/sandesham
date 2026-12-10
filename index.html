@@ -61,6 +61,34 @@ button{cursor:pointer;border:0}
  #back{display:block}
 }
 @media(prefers-reduced-motion:no-preference){.m{animation:pop .12s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.5}}}
+
+/* ---- theme upgrade ---- */
+#auth{background:linear-gradient(160deg,#0f5f55,#09362f)}
+.top{background:linear-gradient(135deg,#0f5f55,#0b4a42);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#msgs{background-image:radial-gradient(rgba(15,95,85,.09) 1.3px,transparent 1.4px);background-size:22px 22px}
+.m{border-bottom-left-radius:3px;box-shadow:0 1px 1.5px rgba(0,0,0,.12)}
+.m.me{border-bottom-left-radius:12px;border-bottom-right-radius:3px}
+.item{transition:background .15s}
+#send button{transition:transform .1s}
+#send button:active{transform:scale(.92)}
+#q:focus,#inp:focus{outline:2px solid rgba(15,95,85,.35)}
+#th{font-size:16px;padding:6px 10px}
+[data-theme=dark] body{background:#0b141a;color:#e9edef}
+[data-theme=dark] #side{background:#111b21;border-color:#222d34}
+[data-theme=dark] .item{background:#111b21;border-color:#1b272e}
+[data-theme=dark] .item:hover{background:#1a2730}
+[data-theme=dark] #q{background:#202c33;border-color:#202c33;color:#e9edef}
+[data-theme=dark] #q::placeholder,[data-theme=dark] #inp::placeholder{color:#8696a0}
+[data-theme=dark] .item .ls,[data-theme=dark] .item .nm small,[data-theme=dark] .empty,[data-theme=dark] #none,[data-theme=dark] .m .t{color:#8696a0}
+[data-theme=dark] .top{background:#1f2c33;box-shadow:none}
+[data-theme=dark] .av{background:#2a8f7f}
+[data-theme=dark] #chat{background:#0b141a}
+[data-theme=dark] #msgs{background-image:radial-gradient(rgba(255,255,255,.045) 1.3px,transparent 1.4px)}
+[data-theme=dark] .m{background:#202c33;color:#e9edef;box-shadow:none}
+[data-theme=dark] .m.me{background:#005c4b}
+[data-theme=dark] #send{background:#1f2c33}
+[data-theme=dark] #inp{background:#2a3942;color:#e9edef}
+[data-theme=dark] #send button{background:#00a884}
 </style>
 </head>
 <body>
@@ -80,7 +108,7 @@ button{cursor:pointer;border:0}
 
 <div id="app" class="hide">
  <aside id="side">
-  <div class="top"><b id="me">Chats</b><button id="out">Log out</button></div>
+  <div class="top"><b id="me">Chats</b><button id="th" aria-label="Switch theme">◐</button><button id="out">Log out</button></div>
   <input id="q" type="search" placeholder="Search people by name or email">
   <div id="list"></div>
  </aside>
@@ -279,6 +307,13 @@ $('send').onsubmit = e => {
   db.doc('chats/' + c).set({members: [me.uid, p], names: {[me.uid]: me.name, [p]: users[p].name}, lastMsg: text, lastFrom: me.uid, lastAt: TS()}, {merge: true}).catch(console.error);
   db.collection('chats/' + c + '/messages').add({from: me.uid, text, at: TS(), seen: false}).catch(console.error);
 };
+</script>
+<script>
+(function(){var r=document.documentElement,m=document.querySelector('meta[name=theme-color]');
+function set(t){r.setAttribute('data-theme',t);if(m)m.content=t==='dark'?'#1f2c33':'#0f5f55';try{localStorage.setItem('theme',t)}catch(e){}}
+var s=null;try{s=localStorage.getItem('theme')}catch(e){}
+set(s||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+document.getElementById('th').onclick=function(){set(r.getAttribute('data-theme')==='dark'?'light':'dark')};})();
 </script>
 </body>
 </html>
